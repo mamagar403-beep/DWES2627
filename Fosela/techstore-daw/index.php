@@ -6,13 +6,32 @@ require_once 'includes/datos.php';
 $error = false;
 $usuario_previo = $_COOKIE['ultimo_usuario'] ?? '';
 
-// TODO (UT3/UT4): Comprobar si $_SERVER['REQUEST_METHOD'] == 'POST'
-// 1. Filtrar 'usuario' y 'clave' con filter_input(INPUT_POST, ...)
-// 2. Validar contra $usuarios_base
-// 3. Si es correcto: guardar usuario en $_SESSION['usuario'], inicializar $_SESSION['catalogo'] = $catalogo_base,
-//    inicializar $_SESSION['carrito'] = [], generar $_SESSION['token'] = hash('sha256', ...),
-//    guardar cookie 'ultimo_usuario' y redirigir con header('Location: catalogo.php')
-// 4. Si falla: $error = true
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $usuario = filter_input(INPUT_POST, 'usuario', FILTER_SANITIZE_SPECIAL_CHARS);
+    $clave = filter_input(INPUT_POST, 'clave');
+
+    $usuario = $usuario !== null ? trim($usuario) : '';
+
+    if ($usuario != '' && $clave !== null && isset($usuarios_base[$usuario])
+        && $usuarios_base[$usuario]['clave'] === $clave) {
+
+        $_SESSION['usuario'] = [
+            'nombre' => $usuarios_base[$usuario]['nombre'],
+            'rol'    => $usuarios_base[$usuario]['rol'],
+            'login'  => $usuario
+        ];
+        $_SESSION['catalogo'] = $catalogo_base;
+        $_SESSION['carrito'] = [];
+        $_SESSION['token'] = hash('sha256', $usuario . microtime(true));
+
+        setcookie('ultimo_usuario', $usuario, time() + 60 * 60 * 24 * 30, '/');
+
+        header('Location: catalogo.php');
+        exit;
+    }
+
+    $error = true;
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">

@@ -1,16 +1,34 @@
 <?php
-// TODO (UT3): Función con parámetro por defecto ($iva = 0.21) que devuelva el precio con IVA
+// Precio con IVA (21% por defecto)
 function calcularPrecioConIVA($precio, $iva = 0.21) {
-    // Completar...
+    return round($precio * (1 + $iva), 2);
 }
 
-// TODO (UT3): Función con paso por referencia (&$carrito) para añadir/modificar unidades.
-// Debe lanzar una Exception si $cantidad <= 0 o si supera el $stockMax disponible.
+// Añade unidades al carrito, que se pasa por referencia
 function actualizarCarrito(&$carrito, $idProducto, $cantidad, $stockMax) {
-    // Completar...
+    if ($cantidad <= 0) {
+        throw new Exception('La cantidad tiene que ser mayor que cero.');
+    }
+
+    $actual = $carrito[$idProducto] ?? 0;
+
+    if ($actual + $cantidad > $stockMax) {
+        throw new Exception('No queda stock suficiente. Disponible: ' . $stockMax . ' uds.');
+    }
+
+    $carrito[$idProducto] = $actual + $cantidad;
 }
 
-// TODO (UT3): Función que reciba una función callback como argumento para calcular totales o aplicar descuentos
+// Total del carrito; el callback decide si hay descuento
 function procesarTotalCarrito($carrito, $catalogo, $callbackDescuento) {
-    // Completar...
+    $total = 0;
+
+    foreach ($carrito as $id => $cantidad) {
+        if (!isset($catalogo[$id])) {
+            continue;
+        }
+        $total += calcularPrecioConIVA($catalogo[$id]['precio']) * $cantidad;
+    }
+
+    return $callbackDescuento($total);
 }

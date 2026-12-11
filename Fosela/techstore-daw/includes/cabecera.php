@@ -1,8 +1,12 @@
 <?php
-// TODO (UT4): Leer cookies 'idioma' (por defecto 'es'), 'tema' (por defecto 'claro') y 'visitas'
-$idioma = 'es';
-$tema = 'claro';
-$visitas = 1;
+$idioma = $_COOKIE['idioma'] ?? 'es';
+if (!isset($textos[$idioma])) {
+    $idioma = 'es';
+}
+
+$tema = $_COOKIE['tema'] ?? 'claro';
+$visitas = (int) ($_COOKIE['visitas'] ?? 1);
+
 $t = $textos[$idioma];
 ?>
 <!DOCTYPE html>
@@ -22,7 +26,6 @@ $t = $textos[$idioma];
     </div>
 
     <nav>
-        <!-- TODO (UT4): Enlaces o botones para cambiar cookie de idioma (es/en), tema (claro/oscuro) y resetear cookies -->
         <a href="catalogo.php?lang=es">ES</a>
         <a href="catalogo.php?lang=en">EN</a>
         <a href="catalogo.php?tema=claro">☀️</a>
