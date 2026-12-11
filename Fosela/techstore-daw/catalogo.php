@@ -4,19 +4,64 @@ session_start();
 require_once 'includes/datos.php';
 require_once 'includes/funciones.php';
 
-// TODO (UT4): Verificar sesión activa; si no existe, redirigir a index.php?redirigido=true
+if (!isset($_SESSION['usuario'])) {
+    header('Location: index.php?redirigido=true');
+    exit;
+}
 
-// TODO (UT4): Gestionar parámetros GET para cambiar cookies ('lang', 'tema', 'reset_cookies')
-// y actualizar el contador de visitas mediante setcookie()
+// Cambio de idioma y tema, y borrado de cookies
+if (filter_input(INPUT_GET, 'lang') !== null) {
+    $lang = filter_input(INPUT_GET, 'lang');
+    if ($lang === 'es' || $lang === 'en') {
+        setcookie('idioma', $lang, time() + 60 * 60 * 24 * 7, '/');
+    }
+    header('Location: catalogo.php');
+    exit;
+}
+
+if (filter_input(INPUT_GET, 'tema') !== null) {
+    $tema = filter_input(INPUT_GET, 'tema');
+    if ($tema === 'claro' || $tema === 'oscuro') {
+        setcookie('tema', $tema, time() + 60 * 60 * 24 * 7, '/');
+    }
+    header('Location: catalogo.php');
+    exit;
+}
+
+if (filter_input(INPUT_GET, 'reset_cookies')) {
+    setcookie('idioma', '', time() - 1000, '/');
+    setcookie('tema', '', time() - 1000, '/');
+    setcookie('visitas', '', time() - 1000, '/');
+    header('Location: catalogo.php');
+    exit;
+}
+
+// Contador de visitas
+$visitas = (int) ($_COOKIE['visitas'] ?? 0) + 1;
+setcookie('visitas', (string) $visitas, time() + 60 * 60 * 24 * 7, '/');
+$_COOKIE['visitas'] = (string) $visitas;
 
 $mensaje = '';
 $error_msg = '';
 
-// TODO (UT3/UT4): Si llega petición POST para añadir al carrito:
-// Filtrar 'id_producto' y 'cantidad' con filter_input().
-// Usar bloque try / catch / finally llamando a actualizarCarrito() y capturando Exception en $error_msg.
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $id_producto = filter_input(INPUT_POST, 'id_producto', FILTER_SANITIZE_SPECIAL_CHARS);
+    $cantidad = filter_input(INPUT_POST, 'cantidad', FILTER_VALIDATE_INT);
 
-// TODO (UT3): Filtrar parámetro GET 'categoria' para filtrar los productos mostrados
+    try {
+        if (!isset($_SESSION['catalogo'][$id_producto])) {
+            throw new Exception('Ese producto no existe.');
+        }
+
+        actualizarCarrito($_SESSION['carrito'], $id_producto, (int) $cantidad, $_SESSION['catalogo'][$id_producto]['stock']);
+        $mensaje = 'Producto añadido al carrito.';
+    } catch (Exception $e) {
+        $error_msg = $e->getMessage();
+    } finally {
+        // el formulario ya está procesado, no hay nada que cerrar
+    }
+}
+
 $categoria_filtro = filter_input(INPUT_GET, 'categoria') ?? 'Todas';
 
 require_once 'includes/cabecera.php';
@@ -38,25 +83,22 @@ require_once 'includes/cabecera.php';
     </form>
 
     <div class="grid">
-        <?php
-        // TODO (UT3): Recorrer $_SESSION['catalogo'] con foreach ($id => $prod)
-        // Aplicar filtro de categoría y pintar cada tarjeta HTML como el siguiente ejemplo:
-        ?>
-        <!-- PLANTILLA DE TARJETA (Integrar dentro del foreach PHP):
-        <div class="card">
-            <div>
-                <span class="badge">CATEGORÍA</span>
-                <h3>NOMBRE DEL PRODUCTO</h3>
-                <p>Precio (IVA incl.): <strong>0.00 €</strong></p>
-                <p>Stock disponible: <strong>0</strong> uds.</p>
+        <?php foreach ($_SESSION['catalogo'] as $id => $prod): ?>
+            <?php if ($categoria_filtro != 'Todas' && $prod['categoria'] != $categoria_filtro) continue; ?>
+            <div class="card">
+                <div>
+                    <span class="badge"><?php echo $prod['categoria']; ?></span>
+                    <h3><?php echo $prod['nombre']; ?></h3>
+                    <p>Precio (IVA incl.): <strong><?php echo number_format(calcularPrecioConIVA($prod['precio']), 2, ',', '.'); ?> €</strong></p>
+                    <p>Stock disponible: <strong><?php echo $prod['stock']; ?></strong> uds.</p>
+                </div>
+                <form method="POST" action="catalogo.php">
+                    <input type="hidden" name="id_producto" value="<?php echo $id; ?>">
+                    <input type="number" name="cantidad" value="1" min="1">
+                    <button type="submit" class="btn btn-primary" style="width:100%">Añadir al carrito</button>
+                </form>
             </div>
-            <form method="POST" action="catalogo.php">
-                <input type="hidden" name="id_producto" value="ID_AQUI">
-                <input type="number" name="cantidad" value="1" min="1">
-                <button type="submit" class="btn btn-primary" style="width:100%">Añadir al carrito</button>
-            </form>
-        </div>
-        -->
+        <?php endforeach; ?>
     </div>
 </div>
 </body>
